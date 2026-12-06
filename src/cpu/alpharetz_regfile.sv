@@ -2,7 +2,7 @@
  *Author: vani2620
  *Date created: 08012025
  */
-`include "alpharetz_cpu_params.svh"
+`include "alpharetz_cpu_lib.svh"
 `default_nettype none
 // verilog_lint: waive-start line-length
 // verilog_lint: waive-start parameter-name-style
@@ -10,7 +10,7 @@
 module alpharetz_regfile(
     input wire clk,
     input wire clk_en,
-    input wire sync_rst,
+    input wire sync_rst_n,
     input wire sys_en,
 
     input wire wr_en,
@@ -40,8 +40,8 @@ generate
             assign regfile_output[reg_idx] = 0;
         end else begin : gen_registers
             reg [CPU_DATA_WIDTH-1:0] register;
-            wire [CPU_DATA_WIDTH-1:0] data = sync_rst ? 0 : wr_data;
-            wire wr_trig = sync_rst || (clk_en && wr_dec[reg_idx] && wr_en && sys_en);
+            wire [CPU_DATA_WIDTH-1:0] data = ~sync_rst_n ? 0 : wr_data;
+            wire wr_trig = ~sync_rst_n || (clk_en && wr_dec[reg_idx] && wr_en && sys_en);
             always_ff @( posedge clk ) begin : update_reg
                 if (wr_trig) register <= data;
             end

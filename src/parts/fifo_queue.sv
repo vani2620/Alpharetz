@@ -62,3 +62,4 @@ assign full = full_chk;
 assign empty = empty_chk;
 
 endmodule
+`default_nettype wire

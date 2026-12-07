@@ -27,7 +27,7 @@ module alpharetz_uart_tx(
 );
 
 wire cpol = 0;
-wire [15:0] uart_tx_clk_ratio = UART_CLK_RATIO;
+wire [15:0] uart_tx_clk_ratio = 16'(UART_CLK_RATIO);
 
 localparam int UART_COUNTER_WIDTH = $clog2(UART_DATA_WIDTH);
 

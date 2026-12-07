@@ -1,0 +1,34 @@
+Specs
+- 16 bit data width
+- 16 bit address width
+- 8 registers
+- 3 operand
+- flags
+
+Instructions
+- ALU
+	- ADD, SUB
+		- dest ±= src
+	- MULH
+		- stores upper 16 bits of `int16 * int16`
+	- MULHSU
+		- store upper 16 bits of `int16 * uint16`
+	- MULHU
+		- store upper 16 bits of `uint16 * uint16`
+	- AND, OR, XOR
+		- see above
+	- SLL, SLR, SAR, ROR, ROL
+		- field src replaced by sh_amt
+	- SLT(U), SEQ, SGE(U)
+		- dest = (dest CMP src)
+- Control flow
+	- JL
+		- dest = pc + 2
+		- pc += imm
+	- BZR, BNZ
+	- JIMM
+- Memory
+	- LDB, LDW, LDD, LDQ
+	- STB, STW, STD, STQ
+- Misc
+	- LDI

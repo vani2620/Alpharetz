@@ -72,10 +72,10 @@ module alpharetz_uart_rx (
         wire maj_vote = (rx_sample_1 & rx_sample_2) |
                         (rx_sample_2 & rx_sample_3) |
                         (rx_sample_3 & rx_sample_1);
-        wire sample_pulse = uart_rx_clk_maxed;
+        wire sample_pulse = uart_rx_3_4_clk;
     //                                                                                                      //
     //* Start & stop pulses for divider
-        wire rx_start_pulse = start_rx & rx_falling_edge;
+        wire rx_start_pulse = (curr_rx_state == IDLE) && start_rx && rx_falling_edge;
         wire rx_stop_pulse = (curr_rx_state == STOP && sample_pulse) ||
                              (curr_rx_state == START_TEST && uart_rx_sync && sample_pulse);
     //                                                                                                      //
@@ -122,6 +122,14 @@ module alpharetz_uart_rx (
 
         always_ff @(posedge sys_clk) begin
             if (change_state) begin
+                // DEBUG
+                if (curr_rx_state == START_TEST && next_rx_state == IDLE) begin
+                    $display("[RX DEBUG] ABORTED START_TEST at %t. (uart_rx_sync=%b, maj_vote=%b)", $time, uart_rx_sync, maj_vote);
+                end
+                if (curr_rx_state == DATA && uart_rx_state_t'(next_rx_state) == STOP) begin
+                    $display("[RX DEBUG] FINISHED DATA at %t", $time);
+                end
+                // End DEBUG
                 curr_rx_state <= uart_rx_state_t'(next_rx_state);
             end
         end
@@ -175,12 +183,6 @@ module alpharetz_uart_rx (
         end
 
     //* Frame check
-        reg rx_stop_bit;
-        wire stop_capture = ~sync_rst_n || (sys_clk_en && curr_rx_state == STOP && sample_pulse);
-        wire rx_stop_next = ~sync_rst_n ? 1'b0 : maj_vote;
-        always_ff @(posedge sys_clk) begin
-            if (stop_capture) rx_stop_bit <= rx_stop_next;
-        end
         wire frame_err_trigger = ~sync_rst_n || (sys_clk_en &&
                                  (curr_rx_state == IDLE || rx_stop));
         wire frame_err_next = ~sync_rst_n ? 1'b0 : curr_rx_state == IDLE ? 

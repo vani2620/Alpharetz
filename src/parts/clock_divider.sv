@@ -61,7 +61,7 @@ module clock_divider (
     //                                                                                //
     //* Activation controls
         reg active;
-        wire active_next = sync_rst_n && start_clk && ~stop_clk;
+        wire active_next = sync_rst_n && (start_clk || (active && ~stop_clk));
         wire active_trigger = ~sync_rst_n
                               || (clk_en && start_clk)
                               || (clk_en && stop_clk);
@@ -73,7 +73,7 @@ module clock_divider (
         reg [15:0] cycle_counter;
         wire [15:0] cycle_counter_next = (~sync_rst_n || start_clk || second_edge_chk)
                                        ? 0 : cycle_counter + 16'd1;
-        wire cycle_counter_trigger = ~sync_rst_n || (clk_en && active);
+        wire cycle_counter_trigger = ~sync_rst_n || (clk_en && (active || start_clk));
         always_ff @( posedge  clk_in ) begin : count_cycles
             if (cycle_counter_trigger) cycle_counter <= cycle_counter_next;
         end

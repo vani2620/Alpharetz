@@ -11,7 +11,7 @@ module alpharetz_uart (
     input wire sys_clk_en,
     input wire sync_rst_n,
 
-    axi5_lite_if.subordinate s_axi,
+    axi5_lite_if s_axi,
 
     input wire rx_data_in,
     output wire tx_data_out,
@@ -25,7 +25,7 @@ module alpharetz_uart (
     wire [AXI_DATA_WIDTH-1:0] reg_wdata, reg_rdata;
     wire reg_re, reg_we;
 
-    wire ctrl_rx_en, ctrl_tx_en, ctrl_irq_en;
+    wire ctrl_clr_err, ctrl_rx_en, ctrl_tx_en, ctrl_irq_en;
     wire tx_fifo_wr_en, rx_fifo_rd_en;
     wire [UART_DATA_WIDTH-1:0] tx_fifo_wdata, rx_fifo_rdata;
     reg tx_irq_flag;
@@ -71,6 +71,7 @@ module alpharetz_uart (
         .reg_we       (reg_we),
         .reg_re       (reg_re),
         .reg_rdata    (reg_rdata),
+        .ctrl_clr_err (ctrl_clr_err),
         .ctrl_rx_en   (ctrl_rx_en),
         .ctrl_tx_en   (ctrl_tx_en),
         .ctrl_irq_en  (ctrl_irq_en),
@@ -80,7 +81,7 @@ module alpharetz_uart (
         .rx_fifo_rdata(rx_fifo_rdata)
     );
 //? RX & RX FIFO
-    alpharetz_uart_rx uart_rx (
+    alpharetz_uart_rx uart_rx_inst (
         .sys_clk   (sys_clk),
         .sys_clk_en(sys_clk_en),
         .sync_rst_n(sync_rst_n),
@@ -108,10 +109,10 @@ module alpharetz_uart (
         .empty     (rx_fifo_empty)
     );
     //* Overrun detection
-        wire overrun_trigger = ~sync_rst_n || (sys_clk_en && (rx_byte_valid || (reg_re && reg_addr[3:2] == 2'b10)));
+        wire overrun_trigger = ~sync_rst_n || (sys_clk_en && (rx_byte_valid || (ctrl_clr_err)));
         wire overrun_next = ~sync_rst_n ? 1'b0 :
                             (rx_byte_valid && rx_fifo_full) ? 1'b1 :
-                            (reg_re && reg_addr[3:2] == 2'b10) ? 1'b0 : rx_overrun;
+                            ctrl_clr_err ? 1'b0 : rx_overrun;
         always_ff @(posedge sys_clk) begin
             if (overrun_trigger) rx_overrun <= overrun_next;
         end
@@ -131,7 +132,7 @@ module alpharetz_uart (
         .empty     (tx_fifo_empty)
     );
 
-    alpharetz_uart_tx uart_tx (
+    alpharetz_uart_tx uart_tx_inst (
         .sys_clk   (sys_clk),
         .sys_clk_en(sys_clk_en),
         .sync_rst_n(sync_rst_n),

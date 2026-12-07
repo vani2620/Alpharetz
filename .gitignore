@@ -1,3 +1,6 @@
 lib/*
 fpga/*
+obj_dir/*
+*.vcd
+*.txt
 

@@ -13,10 +13,10 @@ module axi5_lite_subordinate (
 
     input wire [AXI_DATA_WIDTH-1:0] reg_rdata,
 
-    axi5_lite_if.subordinate s_axi,
+    axi5_lite_if s_axi,
 
 
-    output reg [3:0] reg_addr,
+    output wire [3:0] reg_addr,
     output reg [AXI_DATA_WIDTH-1:0] reg_wdata,
     output wire reg_we,
     output wire reg_re
@@ -52,7 +52,7 @@ module axi5_lite_subordinate (
         wire [2:0] idle_next_state = (s_axi.awvalid && s_axi.wvalid) ? WRITE_RESP :
                                       s_axi.awvalid ? WAIT_W :
                                       s_axi.wvalid ? WAIT_AW :
-                                      READ_DATA;
+                                      s_axi.arvalid ? READ_DATA : IDLE;
     //* State machine
         always_comb begin
             case (curr_axi_state)
@@ -74,17 +74,19 @@ module axi5_lite_subordinate (
 //? Register capture logic
     // Read and write enables to peripheral
         assign reg_we = sys_clk_en && (curr_axi_state == WRITE_RESP) && (axi_sub_state_t'(next_axi_state) != WRITE_RESP);
-        assign reg_re = sys_clk_en && (curr_axi_state == IDLE) && (axi_sub_state_t'(next_axi_state) == READ_DATA);
+        assign reg_re = sys_clk_en && (curr_axi_state == IDLE) && s_axi.arvalid 
+                        && (axi_sub_state_t'(next_axi_state) == READ_DATA);
     //                                                                                                              //
     //* Address capture
     wire aw_capture = (curr_axi_state == IDLE || curr_axi_state == WAIT_AW) && s_axi.awvalid;
     wire ar_capture = (curr_axi_state == IDLE) && s_axi.arvalid;
     wire addr_trigger = ~sync_rst_n || (sys_clk_en && (aw_capture || ar_capture));
-    wire [3:0] addr_next = aw_capture ? 
-                                          s_axi.awaddr[3:0] : s_axi.araddr[3:0];
+    wire [3:0] addr_next = aw_capture ? s_axi.awaddr[3:0] : s_axi.araddr[3:0];
+    reg [3:0] addr_reg;
     always_ff @(posedge sys_clk) begin
-        if (addr_trigger) reg_addr <= ~sync_rst_n ? 'b0 : addr_next;
+        if (addr_trigger) addr_reg <= ~sync_rst_n ? 'b0 : addr_next;
     end
+    assign reg_addr = (curr_axi_state == IDLE) ? addr_next : addr_reg;
     //                                                                                                              //
     //* Data capture
     wire w_capture = (curr_axi_state == IDLE || curr_axi_state == WAIT_W) && s_axi.wvalid;

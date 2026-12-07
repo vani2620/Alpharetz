@@ -30,6 +30,7 @@ module alpharetz_uart_csr (
     output logic [AXI_DATA_WIDTH-1:0] reg_rdata,
 
     // UART Control signalling
+    output logic ctrl_clr_err,
     output logic ctrl_rx_en,
     output logic ctrl_tx_en,
     output logic ctrl_irq_en,
@@ -42,16 +43,19 @@ module alpharetz_uart_csr (
 );
 
 //? Control signals
-    reg ctrl_rx_en_reg, ctrl_tx_en_reg, ctrl_irq_en_reg;
+    reg ctrl_clr_err_reg, ctrl_rx_en_reg, ctrl_tx_en_reg, ctrl_irq_en_reg;
 
     wire ctrl_reg_trigger = ~sync_rst_n || (sys_clk_en && reg_we && (reg_addr[3:2] == 2'b11));
-    wire [2:0] ctrl_reg_next = ~sync_rst_n ? 3'b000 : reg_wdata[2:0];
+    wire [3:0] ctrl_reg_next = ~sync_rst_n ? 4'b000 : reg_wdata[3:0];
     always_ff @(posedge sys_clk) begin
         if (ctrl_reg_trigger) begin
-            {ctrl_irq_en_reg, ctrl_tx_en_reg, ctrl_rx_en_reg} <= ctrl_reg_next;
+            {ctrl_clr_err_reg, ctrl_irq_en_reg, ctrl_tx_en_reg, ctrl_rx_en_reg} <= ctrl_reg_next;
+        end else if (sys_clk_en) begin
+            ctrl_clr_err_reg <= 1'b0;
         end
     end
-    assign {ctrl_irq_en, ctrl_tx_en, ctrl_rx_en} = {ctrl_irq_en_reg, ctrl_tx_en_reg, ctrl_rx_en_reg};
+    assign {ctrl_clr_err, ctrl_irq_en, ctrl_tx_en, ctrl_rx_en} = 
+           {ctrl_clr_err_reg, ctrl_irq_en_reg, ctrl_tx_en_reg, ctrl_rx_en_reg};
 //? FIFO control
     //* TX FIFO
         assign tx_fifo_wr_en = reg_we && (reg_addr[3:2] ==  2'b00);

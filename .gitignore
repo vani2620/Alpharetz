@@ -3,4 +3,4 @@ fpga/*
 obj_dir/*
 *.vcd
 *.txt
-
+formal/fifo_out/*

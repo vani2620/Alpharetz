@@ -1,0 +1,13 @@
+[options]
+mode bmc
+depth 20
+
+[engines]
+smtbmc boolector
+
+[script]
+read -formal -sv fifo_queue.sv
+prep -top fifo_queue
+
+[files]
+src/parts/fifo_queue.sv

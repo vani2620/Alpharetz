@@ -21,8 +21,8 @@ module fifo_queue #(
     input wire rd_en,
 
     output reg [FIFO_DATA_WIDTH-1:0] data_out,
-    output reg full,
-    output reg empty
+    output wire full,
+    output wire empty
 );
 
 localparam int PTR_WIDTH = $clog2(FIFO_DEPTH);
@@ -60,6 +60,52 @@ end
 
 assign full = full_chk;
 assign empty = empty_chk;
+
+`ifdef FORMAL
+    reg f_past_valid = 0;
+    always @(posedge clk) f_past_valid <= 1;
+
+    always @(posedge clk) begin
+        if (f_past_valid && sync_rst_n && $past(sync_rst_n)) begin
+            // Write pointer increments correctly
+            if ($past(clk_en) && $past(wr_en) && !($past(full))) begin
+                assert(wr_ptr == $past(wr_ptr) + 1'b1);
+            end
+            if ($past(full) && $past(wr_en)) begin
+                assert(wr_ptr == $past(wr_ptr));
+            end
+
+            // Read pointer increments correctly
+            if ($past(clk_en) && $past(rd_en) && !($past(empty))) begin
+                assert(rd_ptr == $past(rd_ptr) + 1'b1);
+            end
+            if ($past(empty) && $past(rd_en)) begin
+                assert(rd_ptr == $past(rd_ptr));
+            end
+
+            // Data integrity
+            if ($past(clk_en) && $past(rd_en) && !($past(empty))) begin
+                if (!($past(wr_en) && ($past(wr_ptr) == $past(rd_ptr)))) begin
+                    assert(data_out == fifo_queue[rd_ptr[PTR_WIDTH-1:0] - 1'b1]);
+                end
+            end
+        end
+    end
+
+    always @(posedge clk) begin
+        if (sync_rst_n) begin
+            assert(!(full && empty));
+        end
+    end
+
+    always @(posedge clk) begin
+        if (sync_rst_n && f_past_valid) begin
+            cover (full == 1'b1);
+            cover (empty == 1'b1);
+            cover ((wr_ptr == rd_ptr) && !empty);
+        end
+    end
+`endif
 
 endmodule
 `default_nettype wire

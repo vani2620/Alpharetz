@@ -32,7 +32,7 @@ module alpharetz_uart_rx (
         localparam int UART_COUNTER_WIDTH = $clog2(UART_DATA_WIDTH);
         wire cpol = 0;                          // clock polarity
         wire [15:0] uart_rx_clk_divisor = 16'(UART_CLK_RATIO);
-        wire uart_rx_1_4_clk, uart_rx_half_clk, uart_rx_3_4_clk, uart_rx_clk_maxed;
+        wire uart_rx_1_4_clk, uart_rx_half_clk, uart_rx_3_4_clk;
         //   1st quarter,     mid-bit,          3rd quarter,     bit end
         reg rx_sample_1, rx_sample_2, rx_sample_3;     
     //                                                                                                       //
@@ -94,7 +94,7 @@ module alpharetz_uart_rx (
             .first_center(uart_rx_1_4_clk),
             .first_edge(uart_rx_half_clk),
             .second_center(uart_rx_3_4_clk),
-            .second_edge(uart_rx_clk_maxed)
+            .second_edge()
         );
     //                                                                                                     //
 

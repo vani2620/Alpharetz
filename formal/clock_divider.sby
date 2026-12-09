@@ -1,0 +1,13 @@
+[options]
+mode prove
+depth 50
+
+[engines]
+smtbmc boolector
+
+[script]
+read -formal -sv clock_divider.sv
+prep -top clock_divider
+
+[files]
+src/parts/clock_divider.sv

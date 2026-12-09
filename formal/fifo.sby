@@ -1,6 +1,6 @@
 [options]
-mode bmc
-depth 20
+mode prove
+depth 50
 
 [engines]
 smtbmc boolector

@@ -114,7 +114,7 @@ module alpharetz_uart_rx (
                                                 UART_PARITY_EN ? PARITY : STOP};
                 PARITY:     rx_state_tracker = {sample_pulse, STOP};
                 STOP:       rx_state_tracker = {sample_pulse, IDLE};
-                default: rx_state_tracker = 0;                                                             
+                default: rx_state_tracker = {1'b1, IDLE};                                                             
             endcase
         end
         wire [2:0] next_rx_state = ~sync_rst_n ? 3'b000 : rx_state_tracker[2:0];

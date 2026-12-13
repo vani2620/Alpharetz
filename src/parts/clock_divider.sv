@@ -24,11 +24,17 @@ module clock_divider (
     input wire stop_clk,
 
     output wire clk_out,
+    output wire active_out,
 
     output reg first_center,
     output reg first_edge,
     output reg second_center,
-    output reg second_edge
+    output reg second_edge,
+
+    output reg first_center_la,
+    output reg first_edge_la,
+    output reg second_center_la,
+    output reg second_edge_la
 );
 
 //? Divisor control
@@ -56,7 +62,9 @@ module clock_divider (
 //? State control
     //                                                                                //
     //* Common connections
+        wire first_lvl_chk;
         wire first_edge_chk;
+        wire second_lvl_chk;
         wire second_edge_chk;
     //                                                                                //
     //* Activation controls
@@ -68,6 +76,7 @@ module clock_divider (
         always_ff @(posedge clk_in) begin : update_status
             if(active_trigger) active <= active_next;
         end
+        assign active_out = active;
     //                                                                                //
     //* Cycle counter
         reg [15:0] cycle_counter;
@@ -95,9 +104,9 @@ module clock_divider (
         assign clk_out = clk_state;
     //                                                                                //
     //* Event buffers
-        wire first_lvl_chk = cycle_counter == first_quarter;
+        assign first_lvl_chk = cycle_counter == first_quarter;
         assign first_edge_chk = cycle_counter == second_quarter;
-        wire second_lvl_chk = cycle_counter == third_quarter;
+        assign second_lvl_chk = cycle_counter == third_quarter;
         assign second_edge_chk = cycle_counter == fourth_quarter;
 
         reg [3:0] event_buf;
@@ -111,6 +120,23 @@ module clock_divider (
         end
 
         assign {first_center, first_edge, second_center, second_edge} = event_buf;
+
+    //* Lookahead buffers, fire one cycle prior to event buffers
+        wire [15:0] counter_la = (~sync_rst_n || start_clk || (cycle_counter == fourth_quarter))
+                                  ? 16'd0 : (cycle_counter + 16'd1);
+        wire first_lvl_chk_la = (counter_la == first_quarter);
+        wire first_edge_chk_la = (counter_la == second_quarter);
+        wire second_lvl_chk_la = (counter_la == third_quarter);
+        wire second_edge_chk_la = (counter_la == fourth_quarter);
+        reg [3:0] event_buf_la;
+        wire [3:0] event_buf_la_next = (~sync_rst_n || !active || start_clk) ? 
+                                        0 : 
+                                        {first_lvl_chk_la, first_edge_chk_la,
+                                        second_lvl_chk_la, second_edge_chk_la};
+        always_ff @(posedge clk_in) begin
+            if (event_update) event_buf_la <= event_buf_la_next;
+        end
+        assign {first_center_la, first_edge_la, second_center_la, second_edge_la} = event_buf_la;
     //                                                                                //
 
 `ifdef FORMAL
@@ -121,8 +147,10 @@ module clock_divider (
         assume(clk_divisor >= 'd4);
         assume(!(start_clk && stop_clk));
         assume(!event_buf || active);
+        assume(!event_buf_la || active);
         if (f_past_valid) begin
             assume($onehot0(event_buf));
+            assume($onehot0(event_buf_la));
             assume(!active || div_buf >= 'd4);
             if (start_clk) assume(!($past(start_clk)));
             if (stop_clk) assume(!($past(stop_clk))); 
@@ -164,6 +192,7 @@ module clock_divider (
             // Check counter is bounded and resets properly
             if (active) begin
                 assert(cycle_counter < div_buf);
+                assert(cycle_counter_la < div_buf);
             end
             if ($past(start_clk) && $past(clk_en)) begin
                 assert(cycle_counter == 'd0);
@@ -172,6 +201,9 @@ module clock_divider (
             // Counter increments properly
             if ($past(clk_en) && $past(active) && !($past(start_clk)) && !($past(second_edge_chk))) begin
                 assert(cycle_counter == ($past(cycle_counter) + 1'b1));
+            end
+            if ($past(clk_en) && $past(active) && !($past(start_clk)) && $past(second_edge_chk)) begin
+                assert($past(counter_la) == cycle_counter);
             end
 
             // Counter wraps back to 0 after last quarter
@@ -187,6 +219,15 @@ module clock_divider (
                 assert(first_edge == ($past(cycle_counter) == second_quarter));
                 assert(second_center == ($past(cycle_counter) == third_quarter));
                 assert(second_edge == ($past(cycle_counter) == fourth_quarter));
+            end
+            if ($past(clk_en, 2) && $past(clk_en) && clk_en 
+                && $past(active) 
+                && !($past(start_clk, 2)) && !($past(start_clk)) 
+                && !($past(stop_clk, 2)) && !($past(stop_clk))) begin
+                assert($past(first_center_la) == first_center);
+                assert($past(first_edge_la) == first_edge);
+                assert($past(second_center_la) == second_center);
+                assert($past(second_edge_la) == second_edge);
             end
 
             // Events are pulsed for 1 cycle only
@@ -211,6 +252,10 @@ module clock_divider (
             cover(first_edge);
             cover(second_center);
             cover(second_edge);
+            cover(first_center_la);
+            cover(first_edge_la);
+            cover(second_center_la);
+            cover(second_edge_la);
             cover(clk_state == 1);
             cover(clk_state == 0);
             cover(cycle_counter == first_quarter);

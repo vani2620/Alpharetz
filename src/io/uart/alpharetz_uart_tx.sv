@@ -27,8 +27,11 @@ module alpharetz_uart_tx(
 );
 
 wire cpol = 0;
-wire [15:0] uart_tx_clk_ratio = 16'(UART_CLK_RATIO);
-
+`ifdef FORMAL
+    wire [15:0] uart_tx_clk_ratio = 16'(4);
+`else
+    wire [15:0] uart_tx_clk_ratio = 16'(UART_CLK_RATIO);
+`endif
 localparam int UART_COUNTER_WIDTH = $clog2(UART_DATA_WIDTH);
 
 reg start_tx_prev;
@@ -291,6 +294,7 @@ assign busy = (busy_reg | start_tx_pulse) & ~end_tx_reg;
             cover(curr_tx_state == DATA);
             cover(curr_tx_state == STOP);
             cover(UART_PARITY_EN ? (curr_tx_state == PARITY) : 1'b1);
+            cover(uart_tx_clk_maxed && curr_tx_state == STOP);
             cover(end_tx);
         end
     end

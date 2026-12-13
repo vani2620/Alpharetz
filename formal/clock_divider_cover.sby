@@ -1,6 +1,9 @@
+[tasks]
+cover
+
 [options]
-mode prove
-depth 50
+mode cover
+depth 500
 
 [engines]
 smtbmc boolector

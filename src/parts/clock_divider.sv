@@ -146,8 +146,8 @@ module clock_divider (
     always @(posedge clk_in) begin
         assume(clk_divisor >= 'd4);
         assume(!(start_clk && stop_clk));
-        assume(!event_buf || active);
-        assume(!event_buf_la || active);
+        assume(!event_buf || $past(active));
+        assume(!event_buf_la || $past(active));
         if (f_past_valid) begin
             assume($onehot0(event_buf));
             assume($onehot0(event_buf_la));
@@ -192,7 +192,7 @@ module clock_divider (
             // Check counter is bounded and resets properly
             if (active) begin
                 assert(cycle_counter < div_buf);
-                assert(cycle_counter_la < div_buf);
+                assert(counter_la < div_buf);
             end
             if ($past(start_clk) && $past(clk_en)) begin
                 assert(cycle_counter == 'd0);
@@ -262,6 +262,10 @@ module clock_divider (
             cover(cycle_counter == second_quarter);
             cover(cycle_counter == third_quarter);
             cover(cycle_counter == fourth_quarter);
+            cover(counter_la == first_quarter);
+            cover(counter_la == second_quarter);
+            cover(counter_la == third_quarter);
+            cover(counter_la == fourth_quarter);
         end
     end
 `endif

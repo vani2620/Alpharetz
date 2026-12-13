@@ -1,0 +1,19 @@
+[tasks]
+prove
+
+[options]
+mode prove
+depth 30
+
+[engines]
+smtbmc boolector
+abc pdr
+
+[script]
+read -formal -sv alpharetz_uart_tx.sv clock_divider.sv
+prep -top alpharetz_uart_tx -flatten
+
+[files]
+src/io/uart/alpharetz_uart_tx.sv
+src/parts/clock_divider.sv
+src/includes/alpharetz_uart_lib.svh

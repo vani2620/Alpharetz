@@ -1,8 +1,8 @@
 Specs
 - 16 bit data width
 - 16 bit address width
-- 8 registers
-- 3 operand
+- 16 registers
+- 2 operand
 - flags
 
 Instructions

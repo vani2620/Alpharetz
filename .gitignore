@@ -4,7 +4,6 @@ obj_dir/*
 *.vcd
 *.txt
 formal/*_out/*
-*.sh
 *.log
 *.jou
 vivado_featurestore.json

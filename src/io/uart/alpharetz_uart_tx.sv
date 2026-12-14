@@ -184,11 +184,6 @@ assign busy = (busy_reg | start_tx_pulse) & ~end_tx_reg;
             assume(end_tx_reg == 0);
             assume(!parity_reg);
         end
-        if (f_past_valid) begin
-            assume(curr_tx_state <= STOP);
-            assume((curr_tx_state == DATA) || (tx_bit_counter == 'd0));
-            assume((curr_tx_state == IDLE) || (busy_reg && !end_tx_reg));
-        end
     end
 
     always @(posedge sys_clk) begin
@@ -214,68 +209,74 @@ assign busy = (busy_reg | start_tx_pulse) & ~end_tx_reg;
                 assert($stable(uart_tx));
                 assert($stable(parity_reg));
             end
-            if (sys_clk_en && sync_rst_n && $past(sync_rst_n)) begin
-                if ((curr_tx_state == START) || (curr_tx_state == DATA) 
-                    || (curr_tx_state == PARITY) || (curr_tx_state == STOP)) assert(busy);
-                case ($past(curr_tx_state))
-                IDLE: 
-                    begin
-                        assert(tx_bit_counter == 'd0);
-                        assert($past(start_tx_pulse) ? (curr_tx_state == START) : (curr_tx_state == IDLE));
-                        assert($past(uart_tx) == 1'b1);
-                    end
-                START: 
-                    begin
-                        assert(tx_bit_counter == 'd0);
-                        assert($past(uart_tx_clk_maxed) ? (curr_tx_state == DATA) : (curr_tx_state == START));
-                        assert($stable(shift_reg));
-                        assert($past(uart_tx) == 1'b0);
-                    end
-                DATA: 
-                    begin
-                        if ($past(uart_tx_clk_maxed)) begin
-                            if ($past(tx_bit_counter_maxed)) begin
-                                assert(UART_PARITY_EN ? (curr_tx_state == PARITY) : (curr_tx_state == STOP));
-                                assert(tx_bit_counter == 0);
-                            end else begin
-                                assert(curr_tx_state == DATA);
-                                assert(tx_bit_counter == ($past(tx_bit_counter) + 1'b1));
-                                assert($past(uart_tx) == $past(shift_reg[0]));
-                            end
-                            assert(shift_reg == $past(shift_reg) >> 1);
+            if (sync_rst_n && $past(sync_rst_n)) begin
+                    assert(curr_tx_state <= STOP);
+                    assert((curr_tx_state == DATA) || (tx_bit_counter == 'd0));
+                    assert((curr_tx_state == IDLE) || (busy_reg && !end_tx_reg));
+                if (sys_clk_en) begin
+                    if ((curr_tx_state == START) || (curr_tx_state == DATA) 
+                        || (curr_tx_state == PARITY) || (curr_tx_state == STOP)) assert(busy);
+                    case ($past(curr_tx_state))
+                    IDLE: 
+                        begin
+                            assert(tx_bit_counter == 'd0);
+                            assert($past(start_tx_pulse) ? (curr_tx_state == START) : (curr_tx_state == IDLE));
+                            assert($past(uart_tx) == 1'b1);
                         end
+                    START: 
+                        begin
+                            assert(tx_bit_counter == 'd0);
+                            assert($past(uart_tx_clk_maxed) ? (curr_tx_state == DATA) : (curr_tx_state == START));
+                            assert($stable(shift_reg));
+                            assert($past(uart_tx) == 1'b0);
+                        end
+                    DATA: 
+                        begin
+                            if ($past(uart_tx_clk_maxed)) begin
+                                if ($past(tx_bit_counter_maxed)) begin
+                                    assert(UART_PARITY_EN ? (curr_tx_state == PARITY) : (curr_tx_state == STOP));
+                                    assert(tx_bit_counter == 0);
+                                    assert($past(uart_tx) == $past(shift_reg[0]));
+                                end else begin
+                                    assert(curr_tx_state == DATA);
+                                    assert(tx_bit_counter == ($past(tx_bit_counter) + 1'b1));
+                                    assert($past(uart_tx) == $past(shift_reg[0]));
+                                end
+                                assert(shift_reg == $past(shift_reg) >> 1);
+                            end
+                        end
+                    PARITY: 
+                        begin
+                            assert(tx_bit_counter == 'd0);
+                            assert($past(uart_tx_clk_maxed) ? (curr_tx_state == STOP) : (curr_tx_state == PARITY));
+                            assert($past(uart_tx) == parity_reg);
+                        end
+                    STOP:  
+                        begin
+                            assert(tx_bit_counter == 'd0);
+                            assert($past(uart_tx_clk_maxed) ? (curr_tx_state == IDLE) : (curr_tx_state == STOP));
+                            if ($past(uart_tx_clk_maxed)) assert(end_tx);
+                            assert($past(uart_tx) == 1'b1);
+                        end
+                    default: 
+                        begin
+                            assert(tx_bit_counter == 'd0);
+                            assert(curr_tx_state == IDLE);
+                            assert($past(uart_tx) == 1'b1);
+                        end
+                    endcase
+                    if (end_tx && $past(sys_clk_en)) begin 
+                        assert($past(curr_tx_state == STOP) && $past(uart_tx_clk_maxed));
+                        assert(!busy);
                     end
-                PARITY: 
-                    begin
-                        assert(tx_bit_counter == 'd0);
-                        assert($past(uart_tx_clk_maxed) ? (curr_tx_state == STOP) : (curr_tx_state == PARITY));
-                        assert($past(uart_tx) == parity_reg);
+                    if ($past(curr_tx_state == STOP) && $past(uart_tx_clk_maxed)) assert(end_tx);
+                    if ($past(end_tx) && $past(sys_clk_en)) assert(!end_tx);
+                    if (!($past(uart_tx_clk_maxed)) && !($past(load_start))) begin
+                        assert($stable(shift_reg));
+                        if ($past(curr_tx_state) == DATA 
+                            || $past(curr_tx_state) == PARITY 
+                            || $past(curr_tx_state) == STOP) assert($stable(tx_bit_counter));
                     end
-                STOP:  
-                    begin
-                        assert(tx_bit_counter == 'd0);
-                        assert($past(uart_tx_clk_maxed) ? (curr_tx_state == IDLE) : (curr_tx_state == STOP));
-                        if ($past(uart_tx_clk_maxed)) assert(end_tx);
-                        assert($past(uart_tx) == 1'b1);
-                    end
-                default: 
-                    begin
-                        assert(tx_bit_counter == 'd0);
-                        assert(curr_tx_state == IDLE);
-                        assert($past(uart_tx) == 1'b1);
-                    end
-                endcase
-                if (end_tx && $past(sys_clk_en)) begin 
-                    assert($past(curr_tx_state == STOP) && $past(uart_tx_clk_maxed));
-                    assert(!busy);
-                end
-                if ($past(curr_tx_state == STOP) && $past(uart_tx_clk_maxed)) assert(end_tx);
-                if ($past(end_tx) && $past(sys_clk_en)) assert(!end_tx);
-                if (!($past(uart_tx_clk_maxed)) && !($past(load_start))) begin
-                    assert($stable(shift_reg));
-                    if ($past(curr_tx_state) == DATA 
-                        || $past(curr_tx_state) == PARITY 
-                        || $past(curr_tx_state) == STOP) assert($stable(tx_bit_counter));
                 end
             end
             if (~($past(sync_rst_n))) begin

@@ -91,10 +91,15 @@ module alpharetz_uart_rx (
             .start_clk(rx_start_pulse),
             .stop_clk(rx_stop_pulse),
             .clk_out(),
+            .active_out(),
             .first_center(uart_rx_1_4_clk),
             .first_edge(uart_rx_half_clk),
             .second_center(uart_rx_3_4_clk),
-            .second_edge()
+            .second_edge(),
+            .first_edge_la(),
+            .first_center_la(),
+            .second_center_la(),
+            .second_edge_la()
         );
     //                                                                                                     //
 

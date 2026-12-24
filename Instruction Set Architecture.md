@@ -9,12 +9,15 @@ Instructions
 - ALU
 	- ADD, SUB
 		- dest ±= src
+	- MUL
+		- dest *= src
+		- lower 16 bits of multiplication
 	- MULH
-		- stores upper 16 bits of `int16 * int16`
+		- upper 16 bits of signed-signed multiplication
 	- MULHSU
-		- store upper 16 bits of `int16 * uint16`
+		- upper 16 bits of signed-unsigned multiplication
 	- MULHU
-		- store upper 16 bits of `uint16 * uint16`
+		- store upper 16 bits of unsigned-unsigned multiplication
 	- AND, OR, XOR
 		- see above
 	- SLL, SLR, SAR, ROR, ROL
@@ -24,9 +27,8 @@ Instructions
 - Control flow
 	- JL
 		- dest = pc + 2
-		- pc += imm
+		- pc += src
 	- BZR, BNZ
-	- JIMM
 - Memory
 	- LDB, LDW, LDD, LDQ
 	- STB, STW, STD, STQ

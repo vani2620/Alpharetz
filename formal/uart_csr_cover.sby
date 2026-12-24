@@ -1,0 +1,18 @@
+[tasks]
+cover
+
+[options]
+mode cover
+depth 500
+
+[engines]
+smtbmc boolector
+
+[script]
+read -formal -sv alpharetz_uart_csr.sv
+prep -top alpharetz_uart_csr
+
+[files]
+src/io/uart/alpharetz_uart_csr.sv
+src/includes/alpharetz_uart_lib.svh
+src/includes/alpharetz_axi5_lib.svh

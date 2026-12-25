@@ -43,9 +43,9 @@ module axi5_lite_manager (
     //* AXI Handshake signals
         assign m_axi.awvalid = (curr_axi_state == WRITE_ADDR) || (curr_axi_state == WRITE_W_DONE);
         assign m_axi.wvalid = (curr_axi_state == WRITE_ADDR) || (curr_axi_state == WRITE_AW_DONE);
-        assign m_axi.bready = (curr_axi_state == WRITE_RESP);
+        assign m_axi.bready = sys_clk_en && (curr_axi_state == WRITE_RESP);
         assign m_axi.arvalid = (curr_axi_state == READ_ADDR);
-        assign m_axi.rready = (curr_axi_state == READ_DATA);
+        assign m_axi.rready = sys_clk_en && (curr_axi_state == READ_DATA);
 
         assign m_axi.awprot = '0;
         assign m_axi.arprot = '0;
@@ -81,7 +81,7 @@ module axi5_lite_manager (
     //                                                                                                              //
     //* Address register
         wire addr_trigger = ~sync_rst_n || (sys_clk_en && (curr_axi_state == IDLE) && mem_req);
-        always_ff @(sys_clk) begin
+        always_ff @(posedge sys_clk) begin
             if (addr_trigger) addr_reg <= ~sync_rst_n ? '0 : mem_addr;
         end
     //* Write data register

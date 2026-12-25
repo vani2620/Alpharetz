@@ -36,9 +36,9 @@ module axi5_lite_subordinate (
         logic [3:0] axi_state_tracker;
     //                                                                                                              //
     //* AXI handshake signals
-        assign s_axi.awready = (curr_axi_state == IDLE) || (curr_axi_state == WAIT_AW);
-        assign s_axi.wready = (curr_axi_state == IDLE) || (curr_axi_state == WAIT_W);
-        assign s_axi.arready = (curr_axi_state == IDLE) && !(s_axi.awvalid && s_axi.wvalid);
+        assign s_axi.awready = sys_clk_en && ((curr_axi_state == IDLE) || (curr_axi_state == WAIT_AW));
+        assign s_axi.wready = sys_clk_en && ((curr_axi_state == IDLE) || (curr_axi_state == WAIT_W));
+        assign s_axi.arready = sys_clk_en && ((curr_axi_state == IDLE) && !(s_axi.awvalid || s_axi.wvalid));
 
         assign s_axi.bvalid = (curr_axi_state == WRITE_RESP);
         assign s_axi.bresp = 2'b00;

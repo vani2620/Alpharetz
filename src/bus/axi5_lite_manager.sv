@@ -53,26 +53,32 @@ module axi5_lite_manager (
         assign m_axi.wdata = wdata_reg;
         assign m_axi.araddr = addr_reg;
         assign m_axi.wstrb = {(AXI_BYTE_WIDTH){1'b1}};
+
+        assign m_axi.awid = {AXI_ID_WIDTH{1'b0}};
+        assign m_axi.arid = {AXI_ID_WIDTH{1'b0}};
+
+        assign m_axi.awsize = AXI_TX_SIZE;
+        assign m_axi.arsize = AXI_TX_SIZE;
     //                                                                                                              //
     //* State transition table
 
         always_comb begin
             case (curr_axi_state)
-                IDLE: axi_state_tracker = {mem_req, mem_we ? WRITE_ADDR : READ_ADDR};
+                IDLE: axi_state_tracker = {mem_req && sys_clk_en, mem_we ? WRITE_ADDR : READ_ADDR};
                 WRITE_ADDR: axi_state_tracker = {m_axi.awready || m_axi.wready,
                                                 (m_axi.awready && m_axi.wready) ? WRITE_RESP :
                                                 m_axi.awready ? WRITE_AW_DONE : WRITE_W_DONE};
                 WRITE_AW_DONE: axi_state_tracker = {m_axi.wready, WRITE_RESP};
                 WRITE_W_DONE: axi_state_tracker = {m_axi.awready, WRITE_RESP};
-                WRITE_RESP: axi_state_tracker = {m_axi.bvalid, IDLE};
+                WRITE_RESP: axi_state_tracker = {m_axi.bvalid && m_axi.bready, IDLE};
                 READ_ADDR: axi_state_tracker = {m_axi.arready, READ_DATA};
-                READ_DATA: axi_state_tracker = {m_axi.rvalid, IDLE};
+                READ_DATA: axi_state_tracker = {m_axi.rvalid && m_axi.rready, IDLE};
                 default: axi_state_tracker = 0;
             endcase
         end
 
         wire [2:0] next_axi_state = ~sync_rst_n ? 3'b000 : axi_state_tracker[2:0];
-        wire change_state = ~sync_rst_n || (sys_clk_en && axi_state_tracker[3]);
+        wire change_state = ~sync_rst_n ||axi_state_tracker[3];
         always_ff @(posedge sys_clk) begin
             if (change_state) curr_axi_state <= axi_mgr_state_t'(next_axi_state);
         end
@@ -103,8 +109,7 @@ module axi5_lite_manager (
         end
     //                                                                                                              //
     //* Read data capture
-        wire rdata_trigger = ~sync_rst_n || (sys_clk_en && 
-                              (curr_axi_state == READ_DATA) && m_axi.rvalid);
+        wire rdata_trigger = ~sync_rst_n || (m_axi.rready && m_axi.rvalid);
         always_ff @(posedge sys_clk) begin
             if (rdata_trigger) mem_rdata <= ~sync_rst_n ? '0 : m_axi.rdata;
         end

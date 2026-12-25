@@ -5,6 +5,7 @@
 `default_nettype none
 `include "alpharetz_uart_lib.svh"
 `include "alpharetz_axi5_lib.svh"
+//! WARNING: Deprecated due to changes in AXI modules! Needs updating!
 
 module alpharetz_uart (
     input wire sys_clk,

@@ -2,6 +2,7 @@
  * Author: vani2620
  * Date created: 20261206
 */
+//! WARNING: Deprecated due to changes to AXI interface
 
 `default_nettype none
 `include "alpharetz_axi5_lib.svh"

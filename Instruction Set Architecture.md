@@ -1,3 +1,5 @@
+# The information in this document is outdated and deprecated
+
 Specs
 - 16 bit data width
 - 16 bit address width

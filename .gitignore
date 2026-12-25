@@ -7,3 +7,5 @@ formal/*_out/*
 *.log
 *.jou
 vivado_featurestore.json
+parallel_synth.sh
+synth_one.tcl

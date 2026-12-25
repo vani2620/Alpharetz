@@ -7,6 +7,9 @@
 `include "alpharetz_axi5_lib.svh"
 
 module axi5_lite_interconnect (
+    input wire sys_clk,
+    input wire sys_clk_en,
+    input wire sync_rst_n,
     // Interconnect interfaces as subordinate to CPU
     axi5_lite_if.subordinate cpu,
 
@@ -18,68 +21,139 @@ module axi5_lite_interconnect (
 );
 
 //? Address decoding 
-    wire [AXI_ADDR_WIDTH-1:0] target_addr = cpu.awvalid ? cpu.awaddr : cpu.araddr;
-    wire sel_ram = (target_addr[15] == 1'b0);
-    wire sel_uart = (target_addr[15:4] == 12'h800);
-    wire sel_spi = (target_addr[15:4] == 12'h801);
-    wire sel_i2c = (target_addr[15:4] == 12'h802);
-
+    //* Write channel decode
+        wire [AXI_ADDR_WIDTH-1:0] aw_addr = cpu.awaddr;
+        wire aw_sel_ram  = (aw_addr[15] == 1'b0);
+        wire aw_sel_uart = (aw_addr[15:4] == 12'h800);
+        wire aw_sel_spi  = (aw_addr[15:4] == 12'h801);
+        wire aw_sel_i2c  = (aw_addr[15:4] == 12'h802);
+        wire aw_addr_valid = aw_sel_ram || aw_sel_uart || aw_sel_spi || aw_sel_i2c;
+        wire [1:0] aw_slave = aw_sel_ram  ? 2'd0 :
+                              aw_sel_uart ? 2'd1 :
+                              aw_sel_spi  ? 2'd2 : 2'd3;
+    //                                                                                                              //
+    //* Read channel decode
+        wire [AXI_ADDR_WIDTH-1:0] ar_addr = cpu.araddr;
+        wire ar_sel_ram  = (ar_addr[15] == 1'b0);
+        wire ar_sel_uart = (ar_addr[15:4] == 12'h800);
+        wire ar_sel_spi  = (ar_addr[15:4] == 12'h801);
+        wire ar_sel_i2c  = (ar_addr[15:4] == 12'h802);
+        wire [1:0] ar_slave = ar_sel_ram  ? 2'd0 :
+                              ar_sel_uart ? 2'd1 :
+                              ar_sel_spi  ? 2'd2 : 2'd3;
+    //                                                                                                              //
+//? Transaction tracking
+    //                                                                                                              //
+    //* Write slave tracker
+        reg [1:0] wr_slave;
+        wire wr_slave_trigger = ~sync_rst_n || (sys_clk_en && cpu.awvalid && cpu.awready);
+        always_ff @(posedge sys_clk) begin
+            if (wr_slave_trigger) wr_slave <= ~sync_rst_n ? 2'd0 : aw_slave;
+        end
+    //                                                                                                              //
+    //* Read slave tracker
+        reg [1:0] rd_slave;
+        wire rd_slave_trigger = ~sync_rst_n || (sys_clk_en && cpu.arvalid && cpu.arready);
+        always_ff @(posedge sys_clk) begin
+            if (rd_slave_trigger) rd_slave <= ~sync_rst_n ? 2'd0 : ar_slave;
+        end
+    //                                                                                                              //
 //? MGR -> SUB signal routing
-    assign ram.awaddr = cpu.awaddr; assign ram.wdata = cpu.wdata; assign ram.wstrb = cpu.wstrb;
-    assign uart.awaddr = cpu.awaddr; assign uart.wdata = cpu.wdata; assign uart.wstrb = cpu.wstrb;
-    assign spi.awaddr = cpu.awaddr; assign spi.wdata = cpu.wdata; assign spi.wstrb = cpu.wstrb;
-    assign i2c.awaddr = cpu.awaddr; assign i2c.wdata = cpu.wdata; assign i2c.wstrb = cpu.wstrb;
+    //                                                                                                              //
+    //* Address & write data broadcast
+        assign ram.awaddr = cpu.awaddr; assign ram.wdata = cpu.wdata; assign ram.wstrb = cpu.wstrb;
+        assign uart.awaddr = cpu.awaddr; assign uart.wdata = cpu.wdata; assign uart.wstrb = cpu.wstrb;
+        assign spi.awaddr = cpu.awaddr; assign spi.wdata = cpu.wdata; assign spi.wstrb = cpu.wstrb;
+        assign i2c.awaddr = cpu.awaddr; assign i2c.wdata = cpu.wdata; assign i2c.wstrb = cpu.wstrb;
 
-    assign ram.araddr = cpu.araddr; assign ram.awprot = cpu.awprot; assign ram.arprot = cpu.arprot;
-    assign uart.araddr = cpu.araddr; assign uart.awprot = cpu.awprot; assign uart.arprot = cpu.arprot;
-    assign spi.araddr = cpu.araddr; assign spi.awprot = cpu.awprot; assign spi.arprot = cpu.arprot;
-    assign i2c.araddr = cpu.araddr; assign i2c.awprot = cpu.awprot; assign i2c.arprot = cpu.arprot;
+        assign ram.araddr = cpu.araddr; assign ram.awprot = cpu.awprot; assign ram.arprot = cpu.arprot;
+        assign uart.araddr = cpu.araddr; assign uart.awprot = cpu.awprot; assign uart.arprot = cpu.arprot;
+        assign spi.araddr = cpu.araddr; assign spi.awprot = cpu.awprot; assign spi.arprot = cpu.arprot;
+        assign i2c.araddr = cpu.araddr; assign i2c.awprot = cpu.awprot; assign i2c.arprot = cpu.arprot;
 
-    assign ram.awvalid = cpu.awvalid && sel_ram; assign ram.wvalid = cpu.wvalid && sel_ram; assign ram.arvalid = cpu.arvalid && sel_ram;
-    assign uart.awvalid = cpu.awvalid && sel_uart; assign uart.wvalid = cpu.wvalid && sel_uart; assign uart.arvalid = cpu.arvalid && sel_uart;
-    assign spi.awvalid = cpu.awvalid && sel_spi; assign spi.wvalid = cpu.wvalid && sel_spi; assign spi.arvalid = cpu.arvalid && sel_spi;
-    assign i2c.awvalid = cpu.awvalid && sel_i2c; assign i2c.wvalid = cpu.wvalid && sel_i2c; assign i2c.arvalid = cpu.arvalid && sel_i2c;
+    //                                                                                                              //
+    //* AW channel
+        assign ram.awvalid = cpu.awvalid && aw_sel_ram;
+        assign uart.awvalid = cpu.awvalid && aw_sel_uart;
+        assign spi.awvalid = cpu.awvalid && aw_sel_spi;
+        assign i2c.awvalid = cpu.awvalid && aw_sel_i2c;
+    //                                                                                                              //
+    //* W channel
+        wire [1:0] w_slave = cpu.awvalid ? aw_slave : wr_slave;
+        wire w_slave_valid = cpu.awvalid ? aw_addr_valid : 1'b1;
+        assign ram.wvalid = cpu.wvalid && w_slave_valid && (w_slave == 2'd0);
+        assign uart.wvalid = cpu.wvalid && w_slave_valid && (w_slave == 2'd1);
+        assign spi.wvalid = cpu.wvalid && w_slave_valid && (w_slave == 2'd2);
+        assign i2c.wvalid = cpu.wvalid && w_slave_valid && (w_slave == 2'd3);
+    //                                                                                                              //
+    //* AR channel
+        assign ram.arvalid = cpu.arvalid && ar_sel_ram;
+        assign uart.arvalid = cpu.arvalid && ar_sel_uart;
+        assign spi.arvalid = cpu.arvalid && ar_sel_spi;
+        assign i2c.arvalid = cpu.arvalid && ar_sel_i2c;
+    //                                                                                                              //
+    //* B and R ready
+        assign ram.bready = cpu.bready && (wr_slave == 2'd0);
+        assign uart.bready = cpu.bready && (wr_slave == 2'd1);
+        assign spi.bready = cpu.bready && (wr_slave == 2'd2);
+        assign i2c.bready = cpu.bready && (wr_slave == 2'd3);
 
-    assign ram.bready = cpu.bready; assign ram.rready = cpu.rready;
-    assign uart.bready = cpu.bready; assign uart.rready = cpu.rready;
-    assign spi.bready = cpu.bready; assign spi.rready = cpu.rready;
-    assign i2c.bready = cpu.bready; assign i2c.rready = cpu.rready;
+        assign ram.rready = cpu.rready && (rd_slave == 2'd0);
+        assign uart.rready = cpu.rready && (rd_slave == 2'd1);
+        assign spi.rready = cpu.rready && (rd_slave == 2'd2);
+        assign i2c.rready = cpu.rready && (rd_slave == 2'd3);
+    //                                                                                                              //
 
 //? SUB -> MGR response routing
-    always_comb begin
-        case (target_addr)
-            2'd0: //RAM 
-                begin
-                    cpu.awready = ram.awready; cpu.wready = ram.wready; cpu.arready = ram.arready;
-                    cpu.bvalid = ram.bvalid; cpu.bresp = ram.bresp;
-                    cpu.rvalid = ram.rvalid; cpu.rdata = ram.rdata; cpu.rresp = ram.rresp;
-                end
-            2'd1: //UART
-                begin
-                    cpu.awready = uart.awready; cpu.wready = uart.wready; cpu.arready = uart.arready;
-                    cpu.bvalid = uart.bvalid; cpu.bresp = uart.bresp;
-                    cpu.rvalid = uart.rvalid; cpu.rdata = uart.rdata; cpu.rresp = uart.rresp;
-                end
-            2'd2: //SPI
-                begin
-                    cpu.awready = spi.awready; cpu.wready = spi.wready; cpu.arready = spi.arready;
-                    cpu.bvalid = spi.bvalid; cpu.bresp = spi.bresp;
-                    cpu.rvalid = spi.rvalid; cpu.rdata = spi.rdata; cpu.rresp = spi.rresp;
-                end
-            2'd3: //I2C
-                begin
-                    cpu.awready = i2c.awready; cpu.wready = i2c.wready; cpu.arready = i2c.arready;
-                    cpu.bvalid = i2c.bvalid; cpu.bresp = i2c.bresp;
-                    cpu.rvalid = i2c.rvalid; cpu.rdata = i2c.rdata; cpu.rresp = i2c.rresp;
-                end
-            default: 
-                begin
-                    cpu.awready = 1'b0; cpu.wready = 1'b0; cpu.arready = 1'b0;
-                    cpu.bvalid = 1'b0; cpu.bresp = 2'b00;
-                    cpu.rvalid = 1'b0; cpu.rdata = '0; cpu.rresp = 2'b00;
-                end
-        endcase
-    end
+    //* AW ready
+        always_comb begin
+            if (aw_sel_ram)       cpu.awready = ram.awready;
+            else if (aw_sel_uart) cpu.awready = uart.awready;
+            else if (aw_sel_spi)  cpu.awready = spi.awready;
+            else if (aw_sel_i2c)  cpu.awready = i2c.awready;
+            else                  cpu.awready = 1'b0;
+        end
+    //                                                                                                              //
+    //* W ready
+        always_comb begin
+            if (!w_slave_valid)       cpu.wready = 1'b0;
+            else if (w_slave == 2'd0) cpu.wready = ram.wready;
+            else if (w_slave == 2'd1) cpu.wready = uart.wready;
+            else if (w_slave == 2'd2) cpu.wready = spi.wready;
+            else                      cpu.wready = i2c.wready;
+        end
+    //                                                                                                              //
+    //* AR ready
+        always_comb begin
+            if (ar_sel_ram)       cpu.arready = ram.arready;
+            else if (ar_sel_uart) cpu.arready = uart.arready;
+            else if (ar_sel_spi)  cpu.arready = spi.arready;
+            else if (ar_sel_i2c)  cpu.arready = i2c.arready;
+            else                  cpu.arready = 1'b0;
+        end
+    //                                                                                                              //
+    //* B response
+        always_comb begin
+            case (wr_slave)
+                2'd0: begin cpu.bvalid = ram.bvalid;  cpu.bresp = ram.bresp;  end
+                2'd1: begin cpu.bvalid = uart.bvalid; cpu.bresp = uart.bresp; end
+                2'd2: begin cpu.bvalid = spi.bvalid;  cpu.bresp = spi.bresp;  end
+                2'd3: begin cpu.bvalid = i2c.bvalid;  cpu.bresp = i2c.bresp;  end
+                default: {cpu.bvalid, cpu.bresp} = '0;
+            endcase
+        end
+    //                                                                                                              //
+    //* R response
+        always_comb begin
+            case (rd_slave)
+                2'd0: begin cpu.rvalid = ram.rvalid;  cpu.rdata = ram.rdata;  cpu.rresp = ram.rresp;  end
+                2'd1: begin cpu.rvalid = uart.rvalid; cpu.rdata = uart.rdata; cpu.rresp = uart.rresp; end
+                2'd2: begin cpu.rvalid = spi.rvalid;  cpu.rdata = spi.rdata;  cpu.rresp = spi.rresp;  end
+                2'd3: begin cpu.rvalid = i2c.rvalid;  cpu.rdata = i2c.rdata;  cpu.rresp = i2c.rresp;  end
+                default: {cpu.rvalid, cpu.rdata, cpu.rresp} = '0;
+            endcase
+        end
+    //                                                                                                              //
 
 endmodule
 `default_nettype wire

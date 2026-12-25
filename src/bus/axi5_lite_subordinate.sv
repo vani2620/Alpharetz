@@ -38,7 +38,7 @@ module axi5_lite_subordinate (
     //* AXI handshake signals
         assign s_axi.awready = (curr_axi_state == IDLE) || (curr_axi_state == WAIT_AW);
         assign s_axi.wready = (curr_axi_state == IDLE) || (curr_axi_state == WAIT_W);
-        assign s_axi.arready = (curr_axi_state == IDLE);
+        assign s_axi.arready = (curr_axi_state == IDLE) && !(s_axi.awvalid && s_axi.wvalid);
 
         assign s_axi.bvalid = (curr_axi_state == WRITE_RESP);
         assign s_axi.bresp = 2'b00;
@@ -51,8 +51,7 @@ module axi5_lite_subordinate (
         wire idle_trigger = s_axi.awvalid || s_axi.wvalid || s_axi.arvalid;
         wire [2:0] idle_next_state = (s_axi.awvalid && s_axi.wvalid) ? WRITE_RESP :
                                       s_axi.awvalid ? WAIT_W :
-                                      s_axi.wvalid ? WAIT_AW :
-                                      s_axi.arvalid ? READ_DATA : IDLE;
+                                      s_axi.wvalid ? WAIT_AW : READ_DATA;
     //* State machine
         always_comb begin
             case (curr_axi_state)
@@ -73,13 +72,23 @@ module axi5_lite_subordinate (
     //                                                                                                              //
 //? Register capture logic
     // Read and write enables to peripheral
-        assign reg_we = sys_clk_en && (curr_axi_state == WRITE_RESP) && (axi_sub_state_t'(next_axi_state) != WRITE_RESP);
+        reg write_committed;
+        wire write_commit = sys_clk_en && (curr_axi_state == WRITE_RESP) && !write_committed;
+        assign reg_we = write_commit;
+
+        wire write_committed_trigger = ~sync_rst_n || sys_clk_en;
+        wire write_committed_next = ~sync_rst_n ? 1'b0 :
+                                    (curr_axi_state != WRITE_RESP) ? 1'b0 :
+                                    write_commit ? 1'b1 : write_committed;
+        always_ff @(posedge sys_clk) begin
+            if (write_committed_trigger) write_committed <= write_committed_next;
+        end
         assign reg_re = sys_clk_en && (curr_axi_state == IDLE) && s_axi.arvalid 
                         && (axi_sub_state_t'(next_axi_state) == READ_DATA);
     //                                                                                                              //
     //* Address capture
     wire aw_capture = (curr_axi_state == IDLE || curr_axi_state == WAIT_AW) && s_axi.awvalid;
-    wire ar_capture = (curr_axi_state == IDLE) && s_axi.arvalid;
+    wire ar_capture = (curr_axi_state == IDLE) && s_axi.arvalid && s_axi.arready;
     wire addr_trigger = ~sync_rst_n || (sys_clk_en && (aw_capture || ar_capture));
     wire [3:0] addr_next = aw_capture ? s_axi.awaddr[3:0] : s_axi.araddr[3:0];
     reg [3:0] addr_reg;
@@ -95,6 +104,6 @@ module axi5_lite_subordinate (
     always_ff @(posedge sys_clk) begin
         if (reg_wr) reg_wdata <= ~sync_rst_n ? 'b0 : wdata_next;
     end
-
+    //                                                                                                              //
 endmodule
 `default_nettype wire
